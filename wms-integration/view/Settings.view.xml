@@ -1,0 +1,239 @@
+<mvc:View 
+    controllerName="ntt.wms.controller.Settings"
+    xmlns="sap.m"
+    xmlns:mvc="sap.ui.core.mvc" 
+	xmlns:f="sap.ui.layout.form"
+    xmlns:wmsm="ntt.wms.m" 
+	xmlns:l="sap.ui.layout"
+	xmlns:core="sap.ui.core"
+    displayBlock="true">
+    <Page id="settings" 
+        title="{i18n>Settings}"
+		showNavButton="true"
+		navButtonPress=".onNavBack">
+        <content >
+            <VBox class="sapUiSmallMargin"> 
+				<Panel id="deviceConfigPanel" class="sapUiSmallMargin" expandable="false"  width="auto">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title id="devicePanelTitle" text="Eszköz beállítások"/>
+						</OverflowToolbar>
+					</headerToolbar>
+					<content>
+						<VBox >
+							<Label text="Nyomtató szerver"></Label>
+							<Input
+								width="100%"
+								class="sapUiSmallMarginEnd"
+								id="printerServer"
+								name="printerServer"
+								value="{/printerServer}"
+								placeholder="Nyomtató szerver"
+								showValueHelp="true"
+								valueHelpIconSrc="sap-icon://validate"
+								valueHelpRequest="onCheckPrinterServer"
+								change="updateBluetoothScannerSettings" />
+
+							<CheckBox
+								class="sapUiTinyMarginTop"
+								id="batchRequests"
+								name="batchRequests"
+								text="Kötegelt lekérdezések"
+								selected="{/batchRequests}"
+								select="updateBluetoothScannerSettings">
+							</CheckBox>
+
+							<CheckBox
+								class="sapUiTinyMarginTop"
+								id="disableKeyboardOnMobile"
+								name="disableKeyboardOnMobile"
+								text="Billentyűzet letiltása"
+								selected="{/disableKeyboardOnMobile}"
+								select="updateBluetoothScannerSettings">
+							</CheckBox>
+							
+							<Label text="Logolás" class="sapUiTinyMarginTop"></Label>
+							<Select
+								id="logLevel"
+								name="logLevel"
+								width="100%"
+								selectedKey="{/logLevel}"
+								change="updateBluetoothScannerSettings">
+								<core:Item  key="-1" text="None"></core:Item>
+								<core:Item  key="0" text="Fatal"></core:Item>
+								<core:Item  key="1" text="Error"></core:Item>
+								<core:Item  key="2" text="Warning"></core:Item>
+								<core:Item  key="3" text="Info"></core:Item>
+								<core:Item  key="4" text="Debug"></core:Item>
+								<core:Item  key="5" text="Trace"></core:Item>
+								<core:Item  key="6" text="All"></core:Item>
+							</Select>
+
+							<Label text="Betűméret" class="sapUiTinyMarginTop"></Label>
+							<Select
+								id="fontSize"
+								name="fontSize"
+								width="100%"
+								selectedKey="{/fontSize}"
+								change="updateBluetoothScannerSettings">
+								<core:Item  key="Normal" text="Alapértelmezett"></core:Item>
+								<core:Item  key="Big" text="Nagy"></core:Item>
+							</Select>	
+						</VBox>
+					</content>
+				</Panel>
+				<Panel id="themeConfigPanel" class="sapUiSmallMargin" expandable="false" width="auto">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title id="themePanelTitle" text="Téma beállítások"/>
+						</OverflowToolbar>
+					</headerToolbar>
+					<content>
+						<VBox>
+							<Label text="Virtuális téma" class="sapUiTinyMarginTop"></Label>
+							<Select
+								id="virtualTheme"
+								name="virtualTheme"
+								width="100%"
+								selectedKey="{/virtualThemeKey}"
+								change="onVirtualThemeChange"
+								items="{path: '/virtualThemes'}">
+								<core:ListItem key="{key}" text="{label}" />
+							</Select>
+							<HBox class="sapUiSmallMarginTop" renderType="Bare">
+								<Button text="Normal" type="Default" press="onThemeNormal" class="sapUiTinyMarginEnd"/>
+								<Button text="Warning" type="Attention" press="onThemeWarning" class="sapUiTinyMarginEnd"/>
+								<Button text="Alarm" type="Reject" press="onThemeAlarm" class="sapUiTinyMarginEnd"/>
+								<Button text="Night" type="Emphasized" press="onThemeNightShift"/>
+							</HBox>
+						</VBox>
+					</content>
+				</Panel>
+                <Panel id="bluetoothScannerConfigPanel" class="sapUiSmallMargin" expandable="false"  width="auto">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title id="bluetoothScannerPanelTitle" text="Szkenner beállítások"/>
+						</OverflowToolbar>
+					</headerToolbar>
+					<content>
+						<VBox >
+							<CheckBox
+								text="Kamera szkenner" 
+								class="sapUiTinyMarginTop"
+								id="enableCameraScanner"
+								name="enableCameraScanner"
+								selected="{/enableCameraScanner}"
+								select="updateBluetoothScannerSettings">
+							</CheckBox>
+
+							
+							<CheckBox
+								text="Fizikai szkenner" 
+								class="sapUiTinyMarginTop"
+								id="enableBluetoothScanner"
+								name="enableBluetoothScanner"
+								selected="{/enableBluetoothScanner}"
+								select="updateBluetoothScannerSettings">
+							</CheckBox>
+							
+							<CheckBox
+								text="Fókusz megtartása" 
+								class="sapUiTinyMarginTop"
+								id="handleFocusedElement"
+								name="handleFocusedElement"
+								selected="{/handleFocusedElement}"
+								select="updateBluetoothScannerSettings">
+							</CheckBox>
+							
+							<CheckBox
+								text="GS1 Elválasztó" 
+								class="sapUiTinyMarginTop"
+								id="replaceGS1Separator"
+								name="replaceGS1Separator"
+								selected="{/replaceGS1Separator}"
+								select="updateBluetoothScannerSettings">
+							</CheckBox>
+					
+							
+							<Label text="GS1 Function Key" class="sapUiTinyMarginTop" visible="{/replaceGS1Separator}"></Label>
+							<Select
+								width="100%"
+								id="GS1FunctionKey"
+								name="GS1FunctionKey"
+								visible="{/replaceGS1Separator}"
+								selectedKey="{/GS1FunctionKey}"
+								showSecondaryValues="false"
+								change="updateBluetoothScannerSettings"
+								items="{path: '/GS1FunctionKeyItems'}">
+								<core:ListItem key="{keyId}" text="{keyName}" />
+							</Select>
+							
+							<Label text="GS1ReplacementCharacter" class="sapUiTinyMarginTop" visible="{/replaceGS1Separator}"></Label>
+							<Input
+								id="GS1ReplacementCharacter"
+								name="GS1ReplacementCharacter"
+								visible="{/replaceGS1Separator}"
+								placeholder="Enter GS1ReplacementCharacter"
+								value= "{/GS1ReplacementCharacter}"
+								liveChange="updateBluetoothScannerSettings">
+							</Input>
+							
+							<Label text="Szkennelés módja" class="sapUiTinyMarginTop"></Label>
+							<Select
+								width="100%"
+								id="scanningMode"
+								name="scanningMode"
+								selectedKey="{/scanningMode}"
+								showSecondaryValues="false"
+								change="updateBluetoothScannerSettings"
+								items="{path: '/scanningModeItems'}">
+								<core:ListItem key="{modeId}" text="{modeName}" />
+							</Select>
+							
+							<Label text="intervallum (ms)" class="sapUiTinyMarginTop" visible="{= ${/scanningMode} === 'TimeInterval'}"></Label>
+							<Input
+								id="intervalForDetection"
+								name="intervalForDetection"
+								visible="{= ${/scanningMode} === 'TimeInterval'}"
+								type="Number"
+								placeholder="Enter intervalForDetection"
+								value= "{/intervalForDetection}"
+								change="updateBluetoothScannerSettings">
+							</Input>
+							
+							<Label text="előtag" class="sapUiTinyMarginTop" visible="{= ${/scanningMode} === 'PrefixSuffix'}"></Label>
+							<Input
+								id="prefix"
+								name="prefix"
+								visible="{= ${/scanningMode} === 'PrefixSuffix'}"
+								placeholder="Enter prefix"
+								value= "{/prefix}"
+								change="updateBluetoothScannerSettings">
+							</Input>
+							
+							<Label text="utótag" class="sapUiTinyMarginTop" visible="{= ${/scanningMode} === 'PrefixSuffix'}"></Label>
+							<Input
+								id="suffix"
+								name="suffix"
+								visible="{= ${/scanningMode} === 'PrefixSuffix'}"
+								placeholder="Enter suffix"
+								value= "{/suffix}"
+								change="updateBluetoothScannerSettings">
+							</Input>
+							
+							<Label text="előtag utótag intervallum (ms)" class="sapUiTinyMarginTop" visible="{= ${/scanningMode} === 'PrefixSuffix'}"></Label>
+							<Input
+								id="maxPrefixSuffixScanningTime"
+								name="maxPrefixSuffixScanningTime"
+								visible="{= ${/scanningMode} === 'PrefixSuffix'}"
+								placeholder="Enter maxPrefixSuffixScanningTime"
+								value= "{/maxPrefixSuffixScanningTime}"
+								change="updateBluetoothScannerSettings">
+							</Input>
+						</VBox>
+					</content>
+				</Panel>
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>
