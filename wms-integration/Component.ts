@@ -134,7 +134,7 @@ export default class Component extends BaseComponent {
 
         this.getDeviceSettings();
 
-        VirtualThemeManager.getInstance().restoreFromStorage();
+        VirtualThemeManager.getInstance().applyDefault();
 
         this.initCompany().then( oUser => {
             this.getRouter().initialize();

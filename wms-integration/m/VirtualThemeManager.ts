@@ -18,8 +18,6 @@ export interface VirtualThemeInfo {
 
 const LOG_TAG = "VirtualThemeManager";
 
-const STORAGE_KEY = "virtualTheme";
-
 const THEMES: { [key: string]: VirtualThemeDefinition } = {
     normal: {
         base: "sap_horizon",
@@ -143,7 +141,6 @@ export default class VirtualThemeManager {
         }
 
         this._activeThemeKey = sThemeKey;
-        this._persist(sThemeKey);
 
         return true;
     }
@@ -172,14 +169,8 @@ export default class VirtualThemeManager {
         THEMES[sKey] = oDef;
     }
 
-    public restoreFromStorage(): void {
-        const sStored = localStorage.getItem(STORAGE_KEY);
-        if (sStored && THEMES[sStored]) {
-            Log.info(`Restoring theme from storage: ${sStored}`, "", LOG_TAG);
-            this.switchTheme(sStored);
-        } else {
-            this.switchTheme("normal");
-        }
+    public applyDefault(): void {
+        this.switchTheme("normal");
     }
 
     // ================================================================
@@ -208,13 +199,5 @@ export default class VirtualThemeManager {
 
     private _removePatch(): void {
         document.documentElement.removeAttribute("style");
-    }
-
-    private _persist(sThemeKey: string): void {
-        try {
-            localStorage.setItem(STORAGE_KEY, sThemeKey);
-        } catch (e) {
-            Log.warning("Could not persist theme to localStorage", "", LOG_TAG);
-        }
     }
 }

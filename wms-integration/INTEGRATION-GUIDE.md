@@ -39,8 +39,9 @@ hogy ne keveredjenek a korábbi és az új felülírások.
 ### Cél
 A témaváltás teljes üzleti logikáját egyetlen, önálló modulba zárjuk. Azért singleton pattern-t használunk,
 mert az alkalmazás bármely pontjáról (controller, component, WebSocket handler) ugyanazt az állapotot kell
-elérnünk. Ez a modul felelős a CSS custom property-k kezeléséért, az alap UI5 téma váltásáért és a
-felhasználói preferencia perzisztálásáért. Önálló modulként könnyen áthordozható más projektekbe is.
+elérnünk. Ez a modul felelős a CSS custom property-k kezeléséért és az alap UI5 téma váltásáért.
+A téma nem perzisztálódik – csak futásidőben él (pl. eseményvezérelt figyelmeztetésekhez).
+Önálló modulként könnyen áthordozható más projektekbe is.
 
 **Forrás:** `wms-integration/m/VirtualThemeManager.ts`
 **Cél:** `webapp/m/VirtualThemeManager.ts`
@@ -49,8 +50,8 @@ Ez az önálló singleton modul tartalmazza:
 - A virtuális téma registry-t (6 előre definiált téma)
 - A témaváltás logikát (`switchTheme`)
 - CSS custom property patching-et
-- `localStorage` persistenciát (`virtualTheme` kulcs alatt)
 - `Theming.attachApplied` event kezelést az aszinkron base téma váltáshoz
+- Nincs localStorage/persistencia – a téma csak a session alatt él
 
 ### Testreszabás
 
@@ -82,10 +83,9 @@ VirtualThemeManager.register("custom_theme", {
 
 ### Cél
 A Component az UI5 alkalmazás belépési pontja – itt inicializálódik minden. A VirtualThemeManager-t
-itt kell életre kelteni, hogy az alkalmazás betöltésekor azonnal a korábban mentett téma legyen aktív,
-még mielőtt a felhasználó bármit is látna. A `restoreFromStorage()` hívás szinkronban történik a
-Component `init()`-jével, így nincs villanás (flash of unstyled content). A publikus API metódus
-(`getVirtualThemeManager()`) pedig kényelmi hozzáférést biztosít bármely controller számára.
+itt kell életre kelteni, hogy az alkalmazás betöltésekor a singleton készen álljon. Az `applyDefault()`
+beállítja a `normal` témát induláskor. A publikus API metódus (`getVirtualThemeManager()`) pedig
+kényelmi hozzáférést biztosít bármely controller számára.
 
 ### 2.1 Import hozzáadása
 
@@ -102,12 +102,12 @@ A `getDeviceSettings()` hívás után, az `initCompany()` elé add hozzá:
 ```typescript
 this.getDeviceSettings();
 
-VirtualThemeManager.getInstance().restoreFromStorage();  // <-- ÚJ SOR
+VirtualThemeManager.getInstance().applyDefault();  // <-- ÚJ SOR
 
 this.initCompany().then( oUser => {
 ```
 
-Ez induláskor visszaállítja a korábban elmentett témát a localStorage-ből.
+Ez inicializálja a singleton-t és beállítja a `normal` alapértelmezett témát.
 
 ### 2.3 Publikus API metódus (opcionális)
 
@@ -331,11 +331,12 @@ A patch-ekben az alábbi SAP CSS custom property-k a legfontosabbak:
 
 ## Működési elv
 
-1. Az app indulásakor a `Component.init()` hívja a `VirtualThemeManager.restoreFromStorage()` metódust
-2. Ez betölti a korábban mentett témát a `localStorage`-ből (`virtualTheme` kulcs)
-3. A `switchTheme()` metódus:
+1. Az app indulásakor a `Component.init()` hívja a `VirtualThemeManager.applyDefault()` metódust
+2. Ez inicializálja a singleton-t és beállítja a `normal` témát
+3. Ezután események (WebSocket, felhasználói interakció, üzleti logika) hívják a `switchTheme()` metódust
+4. A `switchTheme()` metódus:
    - Eltávolítja a korábbi CSS patch-et
    - Ha az alap téma változik: `Theming.setTheme()` + patch várakoztatás
    - Ha az alap téma nem változik: patch azonnali alkalmazása
-4. A `Theming.attachApplied` callback alkalmazza a függőben lévő patch-et
-5. A témaválasztás mentésre kerül a `localStorage`-ba
+5. A `Theming.attachApplied` callback alkalmazza a függőben lévő patch-et
+6. A téma NEM perzisztálódik – oldal újratöltéskor visszaáll `normal`-ra (ez szándékos, mert a témaváltás eseményvezérelt figyelmeztetésre szolgál)
