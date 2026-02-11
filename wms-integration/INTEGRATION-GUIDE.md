@@ -1,6 +1,6 @@
 # Virtual Theme Manager - WMS Integrációs Útmutató
 
-Ez az útmutató lépésről lépésre leírja, hogyan kell integrálni a futásidejű (on-the-fly) virtuális témaváltást egy meglévő WMS SAPUI5/TypeScript projektbe.
+Ez az útmutató leírja, hogyan kell integrálni a futásidejű (on-the-fly) virtuális témaváltást egy meglévő WMS SAPUI5/TypeScript projektbe. A témaváltás **kizárólag kódból** történik – eseményvezérelten, hibák és figyelmeztetések vizuális jelzésére.
 
 ---
 
@@ -16,13 +16,11 @@ felülírhatók a `document.documentElement.style.setProperty()` hívással.
 
 Így egyetlen alap témából tetszőleges számú vizuális variánst hozhatunk létre build lépés nélkül:
 - **Normal**: tiszta `sap_horizon`, patch nélkül
-- **Branded**: `sap_horizon` + zöld brand színek
 - **Warning**: `sap_horizon` + sárga/narancs háttér (figyelmeztető állapot)
 - **Alarm**: `sap_horizon_dark` + piros háttér (kritikus riasztás)
-- **Night Shift**: tiszta `sap_horizon_dark` (éjszakai műszak)
 
-A kétfázisú váltás (1. patch eltávolítás → 2. alap téma váltás vagy új patch) biztosítja,
-hogy ne keveredjenek a korábbi és az új felülírások.
+A téma NEM perzisztálódik – oldal újratöltéskor visszaáll `normal`-ra. Ez szándékos, mert a
+témaváltás eseményvezérelt figyelmeztetésre szolgál, nem felhasználói preferencia.
 
 ---
 
@@ -36,17 +34,10 @@ hogy ne keveredjenek a korábbi és az új felülírások.
 
 ## 1. VirtualThemeManager.ts bemásolása
 
-### Cél
-A témaváltás teljes üzleti logikáját egyetlen, önálló modulba zárjuk. Azért singleton pattern-t használunk,
-mert az alkalmazás bármely pontjáról (controller, component, WebSocket handler) ugyanazt az állapotot kell
-elérnünk. Ez a modul felelős a CSS custom property-k kezeléséért és az alap UI5 téma váltásáért.
-A téma nem perzisztálódik – csak futásidőben él (pl. eseményvezérelt figyelmeztetésekhez).
-Önálló modulként könnyen áthordozható más projektekbe is.
-
 **Forrás:** `wms-integration/m/VirtualThemeManager.ts`
 **Cél:** `webapp/m/VirtualThemeManager.ts`
 
-Ez az önálló singleton modul tartalmazza:
+Singleton modul, amely tartalmazza:
 - A virtuális téma registry-t (6 előre definiált téma)
 - A témaváltás logikát (`switchTheme`)
 - CSS custom property patching-et
@@ -55,19 +46,7 @@ Ez az önálló singleton modul tartalmazza:
 
 ### Testreszabás
 
-A `THEMES` objektumban módosíthatod a meglévő témákat vagy újakat adhatsz hozzá:
-
-```typescript
-const THEMES: { [key: string]: VirtualThemeDefinition } = {
-    normal:           { base: "sap_horizon",      label: "Normal",         patch: null },
-    normal_branded:   { base: "sap_horizon",      label: "Branded",        patch: { "--sapBrandColor": "#1b5e20", ... } },
-    warning:          { base: "sap_horizon",      label: "Warning",        patch: { "--sapBackgroundColor": "#fff8e1", ... } },
-    alarm:            { base: "sap_horizon_dark",  label: "Alarm",          patch: { "--sapBrandColor": "#ff1744", ... } },
-    nightshift:       { base: "sap_horizon_dark",  label: "Night Shift",    patch: null },
-    nightshift_dimmed:{ base: "sap_horizon_dark",  label: "Extra Dim",      patch: { "--sapBackgroundColor": "#0a0a0f", ... } },
-};
-```
-
+A `THEMES` objektumban módosíthatod a meglévő témákat vagy újakat adhatsz hozzá.
 Futásidőben is regisztrálhatsz új témát:
 ```typescript
 VirtualThemeManager.register("custom_theme", {
@@ -81,15 +60,7 @@ VirtualThemeManager.register("custom_theme", {
 
 ## 2. Component.ts módosítása
 
-### Cél
-A Component az UI5 alkalmazás belépési pontja – itt inicializálódik minden. A VirtualThemeManager-t
-itt kell életre kelteni, hogy az alkalmazás betöltésekor a singleton készen álljon. Az `applyDefault()`
-beállítja a `normal` témát induláskor. A publikus API metódus (`getVirtualThemeManager()`) pedig
-kényelmi hozzáférést biztosít bármely controller számára.
-
 ### 2.1 Import hozzáadása
-
-Az importok közé add hozzá:
 
 ```typescript
 import VirtualThemeManager from "./m/VirtualThemeManager";
@@ -97,7 +68,7 @@ import VirtualThemeManager from "./m/VirtualThemeManager";
 
 ### 2.2 init() metódus bővítése
 
-A `getDeviceSettings()` hívás után, az `initCompany()` elé add hozzá:
+A `getDeviceSettings()` hívás után, az `initCompany()` elé:
 
 ```typescript
 this.getDeviceSettings();
@@ -107,11 +78,7 @@ VirtualThemeManager.getInstance().applyDefault();  // <-- ÚJ SOR
 this.initCompany().then( oUser => {
 ```
 
-Ez inicializálja a singleton-t és beállítja a `normal` alapértelmezett témát.
-
 ### 2.3 Publikus API metódus (opcionális)
-
-A Component osztály végéhez adj hozzá egy kényelmi metódust:
 
 ```typescript
 public getVirtualThemeManager(): VirtualThemeManager {
@@ -121,126 +88,28 @@ public getVirtualThemeManager(): VirtualThemeManager {
 
 ---
 
-## 3. Settings.view.xml módosítása
+## 3. Használat bármely controllerből
 
-### Cél
-A felhasználónak szüksége van egy vizuális felületre a témaváltáshoz. Egy új panelt adunk a meglévő
-Settings nézethez, amely két interakciós lehetőséget kínál: (1) egy legördülő lista (`Select`) az
-összes elérhető virtuális témával – ez data binding-gel a controller modelljéből kapja az adatokat,
-így automatikusan frissül, ha új témát regisztrálunk; (2) gyorsgombok a leggyakoribb témákhoz
-(Normal, Warning, Alarm, Night Shift), amelyekkel egyetlen kattintással válthatunk.
+A témaváltás kódból, eseményvezérelten történik. Tipikus használati esetek:
 
-Az "Eszköz beállítások" panel UTÁN, a "Szkenner beállítások" panel ELÉ szúrd be az alábbi panelt:
-
-```xml
-<Panel id="themeConfigPanel" class="sapUiSmallMargin" expandable="false" width="auto">
-    <headerToolbar>
-        <OverflowToolbar>
-            <Title id="themePanelTitle" text="Téma beállítások"/>
-        </OverflowToolbar>
-    </headerToolbar>
-    <content>
-        <VBox>
-            <Label text="Virtuális téma" class="sapUiTinyMarginTop"></Label>
-            <Select
-                id="virtualTheme"
-                name="virtualTheme"
-                width="100%"
-                selectedKey="{/virtualThemeKey}"
-                change="onVirtualThemeChange"
-                items="{path: '/virtualThemes'}">
-                <core:ListItem key="{key}" text="{label}" />
-            </Select>
-            <HBox class="sapUiSmallMarginTop" renderType="Bare">
-                <Button text="Normal" type="Default" press="onThemeNormal" class="sapUiTinyMarginEnd"/>
-                <Button text="Warning" type="Attention" press="onThemeWarning" class="sapUiTinyMarginEnd"/>
-                <Button text="Alarm" type="Reject" press="onThemeAlarm" class="sapUiTinyMarginEnd"/>
-                <Button text="Night" type="Emphasized" press="onThemeNightShift"/>
-            </HBox>
-        </VBox>
-    </content>
-</Panel>
-```
-
----
-
-## 4. Settings.controller.ts módosítása
-
-### Cél
-A controller köti össze a nézetet (View) az üzleti logikával (VirtualThemeManager). Három dolgot
-végzünk itt: (1) a modellt kibővítjük a téma adatokkal, hogy a Select legördülő lista data binding-gel
-töltődjön; (2) a `onVirtualThemeChange` event handler reagál a legördülő kiválasztásra és meghívja a
-manager `switchTheme()` metódusát; (3) gyorsgomb handlerek biztosítják az egyérintéses témaváltást.
-A `MessageToast` visszajelzést ad a felhasználónak, hogy melyik témára váltott.
-
-### 4.1 Importok bővítése
+### Hiba / figyelmeztetés jelzése
 
 ```typescript
-import MessageToast from "sap/m/MessageToast";
 import VirtualThemeManager from "../m/VirtualThemeManager";
+
+// Kritikus hiba → alarm téma (piros)
+VirtualThemeManager.getInstance().switchTheme("alarm");
+
+// Figyelmeztetés → warning téma (sárga)
+VirtualThemeManager.getInstance().switchTheme("warning");
+
+// Visszaállítás normálra
+VirtualThemeManager.getInstance().switchTheme("normal");
 ```
 
-### 4.2 onObjectMatched() - modell bővítése
+### WebSocket esemény alapján
 
-A JSONModel inicializálásába adj hozzá két új property-t az elején:
-
-```typescript
-let oThemeManager = VirtualThemeManager.getInstance();
-
-let oModel = new JSONModel({
-    virtualThemes: oThemeManager.getThemes(),                    // <-- ÚJ
-    virtualThemeKey: oThemeManager.getActiveThemeKey() || "normal", // <-- ÚJ
-    printerServer: _scannerOptions.printerServer,
-    // ... többi meglévő property ...
-}, true)
-```
-
-### 4.3 Új event handler metódusok
-
-Az `onNavBack()` metódus elé add hozzá:
-
-```typescript
-private onVirtualThemeChange(oEvent: Event): void {
-    const sKey = (oEvent.getParameter("selectedItem") as any)?.getKey();
-    if (sKey) {
-        const oManager = VirtualThemeManager.getInstance();
-        oManager.switchTheme(sKey);
-        const oDef = oManager.getThemeDefinition(sKey);
-        MessageToast.show(`Téma: ${oDef?.label || sKey}`);
-
-        const oModel = this.getView()?.getModel() as JSONModel;
-        oModel?.setProperty("/virtualThemeKey", sKey);
-    }
-}
-
-private onThemeNormal(): void { this._applyVirtualTheme("normal"); }
-private onThemeWarning(): void { this._applyVirtualTheme("warning"); }
-private onThemeAlarm(): void { this._applyVirtualTheme("alarm"); }
-private onThemeNightShift(): void { this._applyVirtualTheme("nightshift"); }
-
-private _applyVirtualTheme(sKey: string): void {
-    const oManager = VirtualThemeManager.getInstance();
-    oManager.switchTheme(sKey);
-    const oDef = oManager.getThemeDefinition(sKey);
-    MessageToast.show(`Téma: ${oDef?.label || sKey}`);
-
-    const oModel = this.getView()?.getModel() as JSONModel;
-    oModel?.setProperty("/virtualThemeKey", sKey);
-}
-```
-
----
-
-## 5. Opcionális: WebSocket alapú témaváltás
-
-### Cél
-A WMS alkalmazásban gyakori, hogy a szerver oldali események (pl. raktári riasztás, műszakváltás,
-kritikus készletszint) vizuálisan is megjelenjenek. A WebSocket integráció lehetővé teszi, hogy
-a szerver egy üzenetet küldve automatikusan megváltoztassa a téma színeit – pl. `alarm` témára
-váltva piros háttérrel jelezze a kritikus állapotot. Ehhez a meglévő WebSocket handler-be kell
-egy extra feltételt beépíteni.
-
-Ha a WMS alkalmazás WebSocket üzeneteket fogad (pl. riasztás), a `Component.ts` `onWebSocketMessage` metódusában:
+A `Component.ts` `onWebSocketMessage` metódusában:
 
 ```typescript
 private onWebSocketMessage(oWebsocketEvent: Event) {
@@ -260,33 +129,24 @@ private onWebSocketMessage(oWebsocketEvent: Event) {
 }
 ```
 
----
-
-## 6. Opcionális: Bármely controllerből hívás
-
-### Cél
-A singleton minta legnagyobb előnye, hogy nem kell az egyes controllereket összedrótoznunk.
-Bármely képernyőről, bármely controllerből egyetlen import-tal és hívással elérhető a témaváltás.
-Ez hasznos, ha pl. egy adott üzleti folyamat képernyőjén (pl. komissiózás) automatikusan
-szeretnénk témát váltani egy bizonyos állapot elérésekor.
-
-A `VirtualThemeManager` singleton, tehát bármely controllerből elérhető:
+### Üzleti logika alapján (pl. catch blokkban)
 
 ```typescript
-import VirtualThemeManager from "../m/VirtualThemeManager";
-
-// Témaváltás
-VirtualThemeManager.getInstance().switchTheme("alarm");
-
-// Vagy a Component-en keresztül
-(this.getOwnerComponent() as Component).getVirtualThemeManager().switchTheme("warning");
+try {
+    await this.processCriticalOperation();
+} catch (err: any) {
+    VirtualThemeManager.getInstance().switchTheme("alarm");
+    MessageBox.error(err.message, {
+        onClose: () => {
+            VirtualThemeManager.getInstance().switchTheme("normal");
+        }
+    });
+}
 ```
 
 ---
 
 ## Használható CSS változók
-
-A patch-ekben az alábbi SAP CSS custom property-k a legfontosabbak:
 
 | CSS változó | Leírás |
 |-------------|--------|
@@ -301,20 +161,6 @@ A patch-ekben az alábbi SAP CSS custom property-k a legfontosabbak:
 | `--sapButton_Reject_Background` | Elutasító gomb háttér |
 | `--sapErrorColor` | Hiba szín |
 | `--sapContent_LabelColor` | Label szöveg szín |
-| `--sapHighlightColor` | Kiemelő szín |
-
----
-
-## Elérhető alap témák
-
-| Téma ID | Leírás |
-|---------|--------|
-| `sap_horizon` | Horizon Light (alapértelmezett) |
-| `sap_horizon_dark` | Horizon Dark |
-| `sap_horizon_hcb` | Horizon High Contrast Black |
-| `sap_horizon_hcw` | Horizon High Contrast White |
-| `sap_fiori_3` | Fiori 3 Light |
-| `sap_fiori_3_dark` | Fiori 3 Dark |
 
 ---
 
@@ -323,9 +169,9 @@ A patch-ekben az alábbi SAP CSS custom property-k a legfontosabbak:
 | Fájl | Művelet | Leírás |
 |------|---------|--------|
 | `webapp/m/VirtualThemeManager.ts` | **ÚJ** | Singleton téma manager modul |
-| `webapp/Component.ts` | **MÓDOSÍTÁS** | Import + init() + publikus API |
-| `webapp/view/Settings.view.xml` | **MÓDOSÍTÁS** | Új "Téma beállítások" panel |
-| `webapp/controller/Settings.controller.ts` | **MÓDOSÍTÁS** | Importok + modell + event handlerek |
+| `webapp/Component.ts` | **MÓDOSÍTÁS** | +1 import, +1 sor az init()-ben, +1 getter metódus |
+
+A Settings.view.xml és Settings.controller.ts **NEM módosul** – nincs felhasználói UI a témaváltáshoz.
 
 ---
 
@@ -333,10 +179,10 @@ A patch-ekben az alábbi SAP CSS custom property-k a legfontosabbak:
 
 1. Az app indulásakor a `Component.init()` hívja a `VirtualThemeManager.applyDefault()` metódust
 2. Ez inicializálja a singleton-t és beállítja a `normal` témát
-3. Ezután események (WebSocket, felhasználói interakció, üzleti logika) hívják a `switchTheme()` metódust
+3. Ezután események (WebSocket, hibakezelés, üzleti logika) hívják a `switchTheme()` metódust
 4. A `switchTheme()` metódus:
    - Eltávolítja a korábbi CSS patch-et
    - Ha az alap téma változik: `Theming.setTheme()` + patch várakoztatás
    - Ha az alap téma nem változik: patch azonnali alkalmazása
 5. A `Theming.attachApplied` callback alkalmazza a függőben lévő patch-et
-6. A téma NEM perzisztálódik – oldal újratöltéskor visszaáll `normal`-ra (ez szándékos, mert a témaváltás eseményvezérelt figyelmeztetésre szolgál)
+6. Oldal újratöltéskor mindig `normal`-ra indul
