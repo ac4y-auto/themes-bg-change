@@ -26,7 +26,7 @@ témaváltás eseményvezérelt figyelmeztetésre szolgál, nem felhasználói p
 
 ## Előfeltételek
 
-- SAPUI5 1.120+ (szükséges a `sap/ui/core/Theming` API-hoz)
+- SAPUI5/OpenUI5 1.105+ (szükséges a `sap/ui/core/Theming` API-hoz)
 - TypeScript alapú UI5 projekt
 - `sap_horizon` és `sap_horizon_dark` témák elérhetők (ui5-local.yaml-ban `themelib_sap_horizon`)
 
